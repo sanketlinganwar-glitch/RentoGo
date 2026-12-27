@@ -118,3 +118,25 @@ export const inquiryCreateSchema = z.object({
   type: z.enum(['message', 'visit']).default('message'),
   preferredVisitDate: z.string().optional().nullable()
 });
+
+export const REPORT_REASONS = [
+  'fake_or_scam',
+  'already_rented',
+  'wrong_price_or_details',
+  'duplicate_listing',
+  'inappropriate_content',
+  'other'
+];
+
+export const reportCreateSchema = z.object({
+  propertyId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid property ID'),
+  reason: z.enum(REPORT_REASONS),
+  details: z.string().trim().max(1000, 'Details cannot exceed 1000 characters').optional().default(''),
+  contactEmail: z.string().trim().email('Invalid email address').toLowerCase().optional().nullable().or(z.literal(''))
+});
+
+export const reportResolveSchema = z.object({
+  status: z.enum(['dismissed', 'actioned']),
+  resolutionNote: z.string().trim().max(500).optional().default(''),
+  flagPropertyPending: z.boolean().optional().default(false)
+});

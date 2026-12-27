@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, SlidersHorizontal, X, Map, List } from 'lucide-react';
+import { Search, SlidersHorizontal, X, Map, List, Bookmark, BookmarkPlus, Trash2 } from 'lucide-react';
 import api from '../services/api.js';
 import useDebounce from '../hooks/useDebounce.js';
+import { getSavedSearches, saveSearchPreset, deleteSavedSearch } from '../utils/localLists.js';
 
 export const FilterBar = ({ filters, onChange, onClearAll, totalCount, onToggleMap, mapVisible }) => {
   const [searchInput, setSearchInput] = useState(filters.q || filters.city || '');
@@ -9,8 +10,60 @@ export const FilterBar = ({ filters, onChange, onClearAll, totalCount, onToggleM
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [savedOpen, setSavedOpen] = useState(false);
+  const [savedSearches, setSavedSearches] = useState(() => getSavedSearches());
+  const [savedFeedback, setSavedFeedback] = useState('');
   const hasTypedRef = useRef(false);
   const searchColRef = useRef(null);
+  const savedMenuRef = useRef(null);
+
+  const hasActiveFilters = Boolean(
+    filters.q ||
+      filters.city ||
+      filters.type ||
+      filters.minRent ||
+      filters.maxRent ||
+      filters.bedrooms ||
+      filters.furnishing ||
+      filters.amenities ||
+      filters.bbox
+  );
+
+  const handleSaveSearch = () => {
+    const next = saveSearchPreset(filters);
+    setSavedSearches(next);
+    setSavedFeedback('Saved!');
+    setTimeout(() => setSavedFeedback(''), 1800);
+  };
+
+  const handleApplySaved = (queryString) => {
+    const parsed = new URLSearchParams(queryString);
+    const nextFilters = {
+      q: '',
+      city: '',
+      type: '',
+      minRent: '',
+      maxRent: '',
+      bedrooms: '',
+      furnishing: '',
+      amenities: '',
+      bbox: '',
+      sort: 'newest',
+      page: 1
+    };
+    parsed.forEach((val, key) => {
+      nextFilters[key] = val;
+    });
+    hasTypedRef.current = false;
+    setSearchInput(nextFilters.q || nextFilters.city || '');
+    setSavedOpen(false);
+    onChange(nextFilters);
+  };
+
+  const handleDeleteSaved = (e, id) => {
+    e.stopPropagation();
+    setSavedSearches(deleteSavedSearch(id));
+  };
 
   useEffect(() => {
     if (!hasTypedRef.current) {
@@ -29,6 +82,9 @@ export const FilterBar = ({ filters, onChange, onClearAll, totalCount, onToggleM
     const handleClickOutside = (e) => {
       if (searchColRef.current && !searchColRef.current.contains(e.target)) {
         setShowSuggestions(false);
+      }
+      if (savedMenuRef.current && !savedMenuRef.current.contains(e.target)) {
+        setSavedOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -234,6 +290,65 @@ export const FilterBar = ({ filters, onChange, onClearAll, totalCount, onToggleM
           <SlidersHorizontal size={14} />
           <span>Amenities</span>
         </button>
+
+        <div className="saved-search-menu-wrap" ref={savedMenuRef}>
+          <button
+            type="button"
+            className={`filter-chip-btn ${savedOpen ? 'active' : ''}`}
+            onClick={() => setSavedOpen((prev) => !prev)}
+            aria-expanded={savedOpen}
+            aria-label="Saved searches"
+          >
+            <Bookmark size={14} />
+            <span>Saved{savedSearches.length > 0 ? ` (${savedSearches.length})` : ''}</span>
+          </button>
+
+          {savedOpen && (
+            <div className="saved-search-popover glass-strong" role="region" aria-label="Saved searches list">
+              <div className="saved-popover-header">
+                <span className="saved-popover-title">Saved Searches</span>
+                <button
+                  type="button"
+                  className="saved-save-btn"
+                  onClick={handleSaveSearch}
+                  disabled={!hasActiveFilters}
+                  title={hasActiveFilters ? 'Save current filters' : 'Apply a filter first'}
+                >
+                  <BookmarkPlus size={13} />
+                  <span>{savedFeedback || 'Save current'}</span>
+                </button>
+              </div>
+
+              {savedSearches.length === 0 ? (
+                <p className="saved-empty-text">
+                  Apply filters and click "Save current" to reopen your favorite searches in one click.
+                </p>
+              ) : (
+                <div className="saved-search-list">
+                  {savedSearches.map((item) => (
+                    <div key={item.id} className="saved-search-row">
+                      <button
+                        type="button"
+                        className="saved-search-apply"
+                        onClick={() => handleApplySaved(item.queryString)}
+                      >
+                        {item.label}
+                      </button>
+                      <button
+                        type="button"
+                        className="saved-search-delete"
+                        onClick={(e) => handleDeleteSaved(e, item.id)}
+                        aria-label={`Delete saved search ${item.label}`}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
         {onToggleMap && (
           <div className="map-list-toggle-pill desktop-map-toggle">

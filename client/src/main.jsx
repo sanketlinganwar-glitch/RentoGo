@@ -14,6 +14,7 @@ import './styles/policy.css';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { FavoritesProvider } from './context/FavoritesContext.jsx';
+import { CompareProvider } from './context/CompareContext.jsx';
 import App from './App.jsx';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -22,7 +23,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <ThemeProvider>
         <AuthProvider>
           <FavoritesProvider>
-            <App />
+            <CompareProvider>
+              <App />
+            </CompareProvider>
           </FavoritesProvider>
         </AuthProvider>
       </ThemeProvider>

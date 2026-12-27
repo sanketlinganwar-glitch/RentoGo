@@ -5,11 +5,13 @@ import Footer from './components/Footer.jsx';
 import MobileBottomNav from './components/MobileBottomNav.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import CookieConsentBanner from './components/CookieConsentBanner.jsx';
+import CompareTray from './components/CompareTray.jsx';
 
 import Home from './pages/Home.jsx';
 import Properties from './pages/Properties.jsx';
 import PropertyDetail from './pages/PropertyDetail.jsx';
 import Favorites from './pages/Favorites.jsx';
+import Compare from './pages/Compare.jsx';
 import AddProperty from './pages/AddProperty.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
@@ -52,6 +54,7 @@ export const App = () => {
           <Route path="/properties" element={<Properties />} />
           <Route path="/properties/:id" element={<PropertyDetail />} />
           <Route path="/favorites" element={<Favorites />} />
+          <Route path="/compare" element={<Compare />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
 
@@ -96,6 +99,9 @@ export const App = () => {
 
       <Footer />
       <MobileBottomNav />
+
+      {/* Global Floating Property Compare Tray */}
+      <CompareTray />
 
       {/* Global Cookie & Privacy Consent Banner */}
       <CookieConsentBanner />

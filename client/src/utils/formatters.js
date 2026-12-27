@@ -53,3 +53,29 @@ export const getPropertyTypeLabel = (type) => {
   };
   return map[type] || type || 'Property';
 };
+
+/**
+ * Compute monthly rent per square foot (converts sqm to sqft when needed)
+ */
+export const getPricePerSqft = (rent, area, areaUnit = 'sqft') => {
+  const r = Number(rent);
+  const a = Number(area);
+  if (!Number.isFinite(r) || !Number.isFinite(a) || r <= 0 || a <= 0) return null;
+  const sqft = areaUnit === 'sqm' ? a * 10.7639 : a;
+  return Math.round(r / sqft);
+};
+
+/**
+ * Compare a listing's rent against real city average (only when sample count >= 2)
+ */
+export const getCityPriceDelta = (rent, cityStat) => {
+  if (!cityStat || cityStat.count < 2 || !cityStat.avgRent || !rent) return null;
+  const diffPct = Math.round(((Number(rent) - cityStat.avgRent) / cityStat.avgRent) * 100);
+  if (Math.abs(diffPct) <= 5) {
+    return { status: 'average', diffPct, label: `Near ${cityStat.city} avg` };
+  }
+  if (diffPct < -5) {
+    return { status: 'below', diffPct, label: `${Math.abs(diffPct)}% below ${cityStat.city} avg` };
+  }
+  return { status: 'above', diffPct, label: `${diffPct}% above ${cityStat.city} avg` };
+};

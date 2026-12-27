@@ -14,7 +14,8 @@ import {
   generalApiLimiter,
   authLimiter,
   inquiryLimiter,
-  geocodeLimiter
+  geocodeLimiter,
+  reportLimiter
 } from './middleware/rateLimiter.js';
 
 import authRoutes from './routes/authRoutes.js';
@@ -24,6 +25,7 @@ import inquiryRoutes from './routes/inquiryRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import uploadRoutes from './routes/uploadRoutes.js';
 import geocodeRoutes from './routes/geocodeRoutes.js';
+import reportRoutes from './routes/reportRoutes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -153,6 +155,7 @@ app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
 app.use('/api/inquiries', inquiryLimiter);
 app.use('/api/geocode', geocodeLimiter);
+app.use('/api/reports', reportLimiter);
 
 // System Health endpoint
 app.get('/api/health', async (req, res) => {
@@ -180,6 +183,7 @@ app.use('/api/inquiries', inquiryRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/geocode', geocodeRoutes);
+app.use('/api/reports', reportRoutes);
 
 // Handle unknown API routes
 app.all('/api/*', (req, res) => {

@@ -9,7 +9,8 @@ import {
   History,
   AlertTriangle,
   Upload,
-  Check
+  Check,
+  Flag
 } from 'lucide-react';
 import api from '../services/api.js';
 import { formatCurrency, formatDate } from '../utils/formatters.js';
@@ -38,13 +39,53 @@ export const AdminDashboard = () => {
   // Audit Logs State
   const [auditLogs, setAuditLogs] = useState([]);
 
+  // User Reports State
+  const [reports, setReports] = useState([]);
+  const [reportFilter, setReportFilter] = useState('open');
+
   useEffect(() => {
     if (activeTab === 'queue') {
       loadQueue();
     } else if (activeTab === 'audit') {
       loadAudit();
+    } else if (activeTab === 'reports') {
+      loadReports();
     }
-  }, [activeTab, statusFilter]);
+  }, [activeTab, statusFilter, reportFilter]);
+
+  const loadReports = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get(`/admin/reports?status=${reportFilter}`);
+      if (res.data?.success) {
+        setReports(res.data.data || []);
+      }
+    } catch (err) {
+      console.warn('Reports error:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResolveReport = async (reportId, status, flagPropertyPending = false) => {
+    try {
+      const res = await api.patch(`/admin/reports/${reportId}`, {
+        status,
+        flagPropertyPending,
+        resolutionNote:
+          status === 'actioned'
+            ? flagPropertyPending
+              ? 'Listing moved back to moderation queue'
+              : 'Reviewed and actioned by staff'
+            : 'Dismissed after staff review'
+      });
+      if (res.data?.success) {
+        setReports((prev) => prev.filter((r) => r._id !== reportId));
+      }
+    } catch {
+      alert('Failed to update report status');
+    }
+  };
 
   const loadQueue = async () => {
     try {
@@ -196,6 +237,13 @@ export const AdminDashboard = () => {
             onClick={() => setActiveTab('audit')}
           >
             <History size={18} /> Audit Logs (ADM-5)
+          </button>
+          <button
+            type="button"
+            className={`dash-tab ${activeTab === 'reports' ? 'active' : ''}`}
+            onClick={() => setActiveTab('reports')}
+          >
+            <Flag size={18} /> User Reports
           </button>
         </div>
 
@@ -419,6 +467,100 @@ export const AdminDashboard = () => {
                 </tbody>
               </table>
             </div>
+          </div>
+        )}
+
+        {/* Tab 4: User Reports */}
+        {activeTab === 'reports' && (
+          <div>
+            <div className="queue-filter-bar">
+              <span>Report Status:</span>
+              {['open', 'actioned', 'dismissed', 'all'].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  className={`status-chip ${reportFilter === st ? 'active' : ''}`}
+                  onClick={() => setReportFilter(st)}
+                >
+                  {st.toUpperCase()}
+                </button>
+              ))}
+            </div>
+
+            {loading ? (
+              <p>Loading reports...</p>
+            ) : reports.length === 0 ? (
+              <div className="dashboard-empty card">
+                <CheckCircle2 size={36} color="var(--success)" />
+                <h3>No Reports Found</h3>
+                <p>No user reports match status '{reportFilter}'.</p>
+              </div>
+            ) : (
+              <div className="admin-queue-list">
+                {reports.map((rep) => (
+                  <div key={rep._id} className="admin-prop-card card">
+                    <img
+                      src={
+                        rep.propertyId?.images?.[0]?.url ||
+                        'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=400&q=80'
+                      }
+                      alt={rep.propertyId?.title || 'Reported listing'}
+                      className="admin-prop-img"
+                    />
+                    <div className="admin-prop-content">
+                      <div className="admin-prop-badges">
+                        <span className="badge badge-unverified">
+                          Reason: {String(rep.reason || '').replace(/_/g, ' ')}
+                        </span>
+                        <span className={`badge ${rep.status === 'actioned' ? 'badge-verified' : 'badge-owner'}`}>
+                          {rep.status}
+                        </span>
+                      </div>
+                      <h3 className="admin-prop-title">
+                        {rep.propertyId?.title || 'Removed Listing'}
+                      </h3>
+                      <p className="admin-prop-details">
+                        {rep.propertyId?.locality ? `${rep.propertyId.locality}, ` : ''}
+                        {rep.propertyId?.city || '—'} • Reported {formatDate(rep.createdAt)} •{' '}
+                        {rep.reporterUserId?.email || rep.contactEmail || 'Anonymous guest'}
+                      </p>
+                      {rep.details && <p className="admin-prop-desc">{rep.details}</p>}
+                      {rep.resolutionNote && (
+                        <p className="admin-prop-details" style={{ marginTop: '6px', fontWeight: 600 }}>
+                          Note: {rep.resolutionNote}
+                        </p>
+                      )}
+                    </div>
+
+                    {rep.status === 'open' && (
+                      <div className="admin-prop-actions">
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => handleResolveReport(rep._id, 'actioned', true)}
+                        >
+                          <AlertTriangle size={14} /> Flag to Pending
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => handleResolveReport(rep._id, 'actioned', false)}
+                        >
+                          <Check size={14} /> Mark Actioned
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleResolveReport(rep._id, 'dismissed', false)}
+                        >
+                          <XCircle size={14} /> Dismiss
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

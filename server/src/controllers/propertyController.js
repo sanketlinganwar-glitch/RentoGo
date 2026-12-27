@@ -374,7 +374,39 @@ export const getCityStats = async (req, res, next) => {
 
     const stats = await Property.aggregate([
       { $match: { status: 'approved' } },
-      { $group: { _id: '$city', count: { $sum: 1 }, minRent: { $min: '$rent' } } }
+      {
+        $project: {
+          city: 1,
+          rent: 1,
+          sqftPrice: {
+            $cond: [
+              { $and: [{ $gt: ['$area', 0] }, { $gt: ['$rent', 0] }] },
+              {
+                $divide: [
+                  '$rent',
+                  {
+                    $cond: [
+                      { $eq: ['$areaUnit', 'sqm'] },
+                      { $multiply: ['$area', 10.7639] },
+                      '$area'
+                    ]
+                  }
+                ]
+              },
+              null
+            ]
+          }
+        }
+      },
+      {
+        $group: {
+          _id: '$city',
+          count: { $sum: 1 },
+          minRent: { $min: '$rent' },
+          avgRent: { $avg: '$rent' },
+          avgPricePerSqft: { $avg: '$sqftPrice' }
+        }
+      }
     ]);
 
     const result = cities.map((cityName) => {
@@ -382,7 +414,9 @@ export const getCityStats = async (req, res, next) => {
       return {
         city: cityName,
         count: match ? match.count : 0,
-        minRent: match ? match.minRent : 0
+        minRent: match ? match.minRent : 0,
+        avgRent: match && match.avgRent ? Math.round(match.avgRent) : 0,
+        avgPricePerSqft: match && match.avgPricePerSqft ? Math.round(match.avgPricePerSqft) : 0
       };
     });
 

@@ -185,4 +185,63 @@ describe('Rentogo Backend API Test Suite', () => {
     assert.ok(unlockedProp.contact);
     assert.ok(unlockedProp.location);
   });
+
+  test('GET /api/properties/city-stats returns avgRent and avgPricePerSqft', async () => {
+    const res = await request(app).get('/api/properties/city-stats');
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.success, true);
+    assert.ok(Array.isArray(res.body.data));
+    const nagpur = res.body.data.find((c) => c.city === 'Nagpur');
+    assert.ok(nagpur && nagpur.count > 0);
+    assert.ok(nagpur.avgRent > 0);
+    assert.ok(nagpur.avgPricePerSqft > 0);
+  });
+
+  test('POST /api/reports creates report and admin can list & resolve it', async () => {
+    const listRes = await request(app).get('/api/properties?limit=1');
+    const propertyId = listRes.body.data[0]._id;
+
+    // Guest submits report
+    const createRes = await request(app)
+      .post('/api/reports')
+      .send({
+        propertyId,
+        reason: 'wrong_price_or_details',
+        details: 'Testing report listing flow',
+        contactEmail: 'reporter@example.com'
+      });
+
+    assert.strictEqual(createRes.status, 201);
+    assert.strictEqual(createRes.body.success, true);
+    const reportId = createRes.body.data.reportId;
+    assert.ok(reportId);
+
+    // Non-admin denied
+    const unauthRes = await request(app).get('/api/admin/reports');
+    assert.strictEqual(unauthRes.status, 401);
+
+    // Admin login & list
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'admin@rentogo.in', password: 'Admin@Rentogo2026' });
+    const adminToken = adminLogin.body.data.token;
+
+    const listReportsRes = await request(app)
+      .get('/api/admin/reports?status=open')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.strictEqual(listReportsRes.status, 200);
+    assert.ok(listReportsRes.body.data.some((r) => r._id === reportId));
+
+    // Admin resolves report without moving property to pending
+    const resolveRes = await request(app)
+      .patch(`/api/admin/reports/${reportId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        status: 'dismissed',
+        resolutionNote: 'Verified accurate',
+        flagPropertyPending: false
+      });
+    assert.strictEqual(resolveRes.status, 200);
+    assert.strictEqual(resolveRes.body.data.report.status, 'dismissed');
+  });
 });

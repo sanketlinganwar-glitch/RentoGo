@@ -1,12 +1,16 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, Bed, Bath, Maximize2, Check } from 'lucide-react';
-import { formatCurrency } from '../utils/formatters.js';
+import { Heart, Bed, Bath, Maximize2, Check, Scale } from 'lucide-react';
+import { formatCurrency, getPricePerSqft } from '../utils/formatters.js';
 import { useFavorites } from '../context/FavoritesContext.jsx';
+import { useCompare } from '../context/CompareContext.jsx';
 
 export const PropertyCard = ({ property, isSelected, onMouseEnter, onMouseLeave }) => {
   const { isFavorite, toggleFavorite } = useFavorites();
+  const { isInCompare, toggleCompare } = useCompare();
   const favorited = isFavorite(property._id);
+  const compared = isInCompare(property._id);
+  const pricePerSqft = getPricePerSqft(property.rent, property.area, property.areaUnit);
 
   const mainImage =
     property.images && property.images.length > 0
@@ -53,23 +57,39 @@ export const PropertyCard = ({ property, isSelected, onMouseEnter, onMouseLeave 
             <span className="card-liquid-period">/mo</span>
           </div>
 
-          <button
-            type="button"
-            className={`card-heart-pill ${favorited ? 'favorited' : ''}`}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              toggleFavorite(property);
-            }}
-            aria-label={favorited ? 'Remove from favorites' : 'Save to favorites'}
-          >
-            <Heart
-              size={15}
-              fill={favorited ? '#9F1D1D' : 'none'}
-              stroke={favorited ? '#9F1D1D' : '#651D32'}
-              strokeWidth={1.9}
-            />
-          </button>
+          <div className="card-action-pills">
+            <button
+              type="button"
+              className={`card-compare-pill ${compared ? 'active' : ''}`}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                toggleCompare(property);
+              }}
+              aria-label={compared ? 'Remove from comparison' : 'Compare property'}
+              aria-pressed={compared}
+              title={compared ? 'In comparison' : 'Add to compare'}
+            >
+              <Scale size={14} strokeWidth={1.9} />
+            </button>
+            <button
+              type="button"
+              className={`card-heart-pill ${favorited ? 'favorited' : ''}`}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                toggleFavorite(property);
+              }}
+              aria-label={favorited ? 'Remove from favorites' : 'Save to favorites'}
+            >
+              <Heart
+                size={15}
+                fill={favorited ? '#9F1D1D' : 'none'}
+                stroke={favorited ? '#9F1D1D' : '#651D32'}
+                strokeWidth={1.9}
+              />
+            </button>
+          </div>
         </div>
 
         <h3 className="card-liquid-title" title={property.title}>
@@ -98,6 +118,11 @@ export const PropertyCard = ({ property, isSelected, onMouseEnter, onMouseLeave 
             <span className="spec-icon-item">
               <Maximize2 size={12} className="spec-icon" aria-hidden="true" />
               {property.area} {property.areaUnit || 'sqft'}
+            </span>
+          )}
+          {pricePerSqft !== null && (
+            <span className="card-sqft-badge" title="Monthly rent per square foot">
+              ₹{pricePerSqft}/sqft
             </span>
           )}
         </div>

@@ -11,7 +11,7 @@ const auditLogSchema = new mongoose.Schema(
     action: {
       type: String,
       required: true,
-      enum: ['approve_property', 'reject_property', 'remove_property', 'verify_property', 'feature_property', 'import_dataset']
+      enum: ['approve_property', 'reject_property', 'remove_property', 'verify_property', 'feature_property', 'import_dataset', 'resolve_report']
     },
     targetType: {
       type: String,

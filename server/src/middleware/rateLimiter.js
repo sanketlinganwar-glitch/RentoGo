@@ -59,3 +59,15 @@ export const geocodeLimiter = rateLimit({
   legacyHeaders: false,
   handler: rateLimitHandler('Geocoding rate limit reached. Please pause a moment before searching again.')
 });
+
+/**
+ * Listing report rate limiter: 10 submissions per 15 minutes per IP
+ * Prevents abuse/flooding of the moderation report queue
+ */
+export const reportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: rateLimitHandler('Too many reports submitted. Please wait before submitting again.')
+});

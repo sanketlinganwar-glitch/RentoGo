@@ -36,15 +36,26 @@ import {
   Sparkles,
   Calendar,
   MessageCircle,
-  Copy
+  Copy,
+  Scale,
+  Printer,
+  Flag,
+  TrendingDown,
+  TrendingUp,
+  CalendarPlus
 } from 'lucide-react';
 import L from 'leaflet';
 import api from '../services/api.js';
-import { formatCurrency, formatDate } from '../utils/formatters.js';
+import { formatCurrency, formatDate, getPricePerSqft, getCityPriceDelta } from '../utils/formatters.js';
 import { useFavorites } from '../context/FavoritesContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useCompare } from '../context/CompareContext.jsx';
+import { addRecentlyViewed } from '../utils/localLists.js';
+import { downloadVisitIcs } from '../utils/calendar.js';
 import AuthPromptModal from '../components/AuthPromptModal.jsx';
 import MoveInCalculator from '../components/MoveInCalculator.jsx';
+import ReportListingModal from '../components/ReportListingModal.jsx';
+import PropertyCard from '../components/PropertyCard.jsx';
 import { fallbackProperties, toGuestFallbackProperty } from '../utils/fallbackProperties.js';
 
 // Default curated gallery photos if listing has only 1 or 2 images
@@ -87,8 +98,12 @@ export const PropertyDetail = () => {
   const { id } = useParams();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const { isFavorite, toggleFavorite } = useFavorites();
+  const { isInCompare, toggleCompare } = useCompare();
 
   const [property, setProperty] = useState(null);
+  const [cityStat, setCityStat] = useState(null);
+  const [similarProperties, setSimilarProperties] = useState([]);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -175,6 +190,43 @@ export const PropertyDetail = () => {
   }, [id, isAuthenticated, authLoading]);
 
   const isUnlocked = Boolean(isAuthenticated && property && !property.isRestricted);
+
+  // Track recently viewed + load city average stats + similar homes in same city
+  useEffect(() => {
+    if (!property || !property._id) return;
+    addRecentlyViewed(property);
+
+    let isMounted = true;
+    if (property.city) {
+      api
+        .get('/properties/city-stats')
+        .then((res) => {
+          if (!isMounted || !res.data?.success) return;
+          const matched = res.data.data.find(
+            (s) => s.city && s.city.toLowerCase() === property.city.toLowerCase()
+          );
+          setCityStat(matched || null);
+        })
+        .catch(() => {
+          if (isMounted) setCityStat(null);
+        });
+
+      api
+        .get(`/properties?city=${encodeURIComponent(property.city)}&limit=4&sort=newest`)
+        .then((res) => {
+          if (!isMounted || !res.data?.success || !Array.isArray(res.data.data)) return;
+          const filtered = res.data.data.filter((p) => p._id !== property._id).slice(0, 3);
+          setSimilarProperties(filtered);
+        })
+        .catch(() => {
+          if (isMounted) setSimilarProperties([]);
+        });
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [property?._id, property?.city]);
 
   // Mini Leaflet Map initialization (only when unlocked & coordinates available)
   useEffect(() => {
@@ -319,6 +371,9 @@ export const PropertyDetail = () => {
   }
 
   const favorited = isFavorite(property._id);
+  const compared = isInCompare(property._id);
+  const pricePerSqft = getPricePerSqft(property.rent, property.area, property.areaUnit);
+  const cityDelta = getCityPriceDelta(property.rent, cityStat);
   const images =
     property.images && property.images.length > 0
       ? property.images
@@ -473,6 +528,19 @@ export const PropertyDetail = () => {
               <div className="detail-price-numeral-row">
                 <span className="detail-main-price tabular">{formatCurrency(property.rent)}</span>
                 <span className="detail-main-period">/month</span>
+                {pricePerSqft !== null && (
+                  <span className="detail-insight-chip tabular">₹{pricePerSqft}/sq ft</span>
+                )}
+                {cityDelta && (
+                  <span
+                    className={`detail-insight-chip detail-delta-${cityDelta.status}`}
+                    title={`Based on ${cityStat.count} approved listings in ${cityStat.city} (avg ${formatCurrency(cityStat.avgRent)}/mo)`}
+                  >
+                    {cityDelta.status === 'below' && <TrendingDown size={13} aria-hidden="true" />}
+                    {cityDelta.status === 'above' && <TrendingUp size={13} aria-hidden="true" />}
+                    {cityDelta.label}
+                  </span>
+                )}
               </div>
               <div className="detail-address-pin-row">
                 <MapPin size={17} className="address-pin-icon" />
@@ -544,6 +612,31 @@ export const PropertyDetail = () => {
                     <span>More</span>
                   </button>
                 )}
+                <button
+                  type="button"
+                  className={`btn btn-outline btn-sm detail-share-btn ${compared ? 'is-copied' : ''}`}
+                  onClick={() => toggleCompare(property)}
+                  aria-pressed={compared}
+                >
+                  <Scale size={15} aria-hidden="true" />
+                  <span>{compared ? 'In Compare' : 'Compare'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm detail-share-btn"
+                  onClick={() => window.print()}
+                >
+                  <Printer size={15} aria-hidden="true" />
+                  <span>Print</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm detail-share-btn detail-report-trigger"
+                  onClick={() => setReportModalOpen(true)}
+                >
+                  <Flag size={14} aria-hidden="true" />
+                  <span>Report</span>
+                </button>
               </div>
             </div>
 
@@ -800,12 +893,29 @@ export const PropertyDetail = () => {
                 {inquirySuccess ? (
                   <div className="contact-success-state">
                     <CheckCircle2 size={40} color="var(--brand)" />
-                    <h4>Message Sent!</h4>
+                    <h4>{inquiryType === 'visit' ? 'Visit Request Sent!' : 'Message Sent!'}</h4>
                     <p>The owner has received your message and will reply shortly.</p>
+                    {inquiryType === 'visit' && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        style={{ marginTop: '12px', width: '100%' }}
+                        onClick={() =>
+                          downloadVisitIcs({
+                            property,
+                            preferredDate: preferredVisitDate,
+                            visitorName: inquiryName
+                          })
+                        }
+                      >
+                        <CalendarPlus size={15} aria-hidden="true" />
+                        Add Visit to Calendar (.ics)
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-outline btn-sm"
-                      style={{ marginTop: '12px' }}
+                      style={{ marginTop: '10px', width: '100%' }}
                       onClick={() => setInquirySuccess(false)}
                     >
                       Send another message
@@ -944,6 +1054,31 @@ export const PropertyDetail = () => {
             )}
           </div>
         </div>
+
+        {/* Similar Homes Nearby (Real listings in same city) */}
+        {similarProperties.length > 0 && (
+          <section className="detail-similar-section no-print" aria-labelledby="similar-homes-heading">
+            <div className="section-header-row">
+              <div>
+                <span className="section-eyebrow">MORE IN {property.city?.toUpperCase()}</span>
+                <h2 id="similar-homes-heading" className="detail-section-title">
+                  Similar Homes Nearby
+                </h2>
+              </div>
+              <Link
+                to={`/properties?city=${encodeURIComponent(property.city)}`}
+                className="section-link-action"
+              >
+                View all in {property.city}
+              </Link>
+            </div>
+            <div className="properties-grid-3">
+              {similarProperties.map((sim) => (
+                <PropertyCard key={sim._id} property={sim} />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
 
       {/* Login / Create Account Popup Modal */}
@@ -951,6 +1086,13 @@ export const PropertyDetail = () => {
         isOpen={authModalOpen}
         initialMode={authModalMode}
         onClose={() => setAuthModalOpen(false)}
+      />
+
+      {/* Report Listing Modal */}
+      <ReportListingModal
+        isOpen={reportModalOpen}
+        onClose={() => setReportModalOpen(false)}
+        property={property}
       />
     </div>
   );

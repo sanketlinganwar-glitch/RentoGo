@@ -17,6 +17,7 @@ import PropertyGridSkeleton from '../components/LoadingSkeleton.jsx';
 import SearchPanel from '../components/SearchPanel.jsx';
 import { formatCurrency } from '../utils/formatters.js';
 import { fallbackProperties, toGuestFallbackProperty } from '../utils/fallbackProperties.js';
+import { getRecentlyViewed } from '../utils/localLists.js';
 
 const popularLocations = [
   {
@@ -72,6 +73,7 @@ export const Home = () => {
   const [featuredProperties, setFeaturedProperties] = useState([]);
   const [cityStats, setCityStats] = useState({});
   const [loading, setLoading] = useState(true);
+  const [recentlyViewed] = useState(() => getRecentlyViewed().slice(0, 3));
 
   useEffect(() => {
     let isMounted = true;
@@ -262,6 +264,29 @@ export const Home = () => {
           </div>
         </div>
       </section>
+
+      {/* 4B. RECENTLY VIEWED (shown only when user has visited listings) */}
+      {recentlyViewed.length > 0 && (
+        <section className="home-section">
+          <div className="container">
+            <div className="section-header-row">
+              <div>
+                <span className="section-eyebrow">PICK UP WHERE YOU LEFT OFF</span>
+                <h2 className="section-heading">Recently Viewed</h2>
+              </div>
+              <Link to="/properties" className="section-link-action">
+                Explore more <ArrowRight size={16} />
+              </Link>
+            </div>
+
+            <div className="properties-grid-3">
+              {recentlyViewed.map((prop) => (
+                <PropertyCard key={prop._id} property={prop} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 5. WHY CHOOSE RENTOGO */}
       <section className="home-section">

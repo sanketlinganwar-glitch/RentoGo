@@ -9,6 +9,7 @@ import {
   getAuditLogs,
   getUsers
 } from '../controllers/adminController.js';
+import { getAdminReports, resolveAdminReport } from '../controllers/reportController.js';
 import { authenticateUser, requireRole } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -23,5 +24,7 @@ router.patch('/properties/:id/feature', toggleFeatured);
 router.post('/import', importDataset);
 router.get('/audit', getAuditLogs);
 router.get('/users', getUsers);
+router.get('/reports', getAdminReports);
+router.patch('/reports/:id', resolveAdminReport);
 
 export default router;
