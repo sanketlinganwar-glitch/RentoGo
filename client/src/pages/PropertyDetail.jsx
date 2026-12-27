@@ -34,7 +34,9 @@ import {
   Home as HomeIcon,
   FileText,
   Sparkles,
-  Calendar
+  Calendar,
+  MessageCircle,
+  Copy
 } from 'lucide-react';
 import L from 'leaflet';
 import api from '../services/api.js';
@@ -42,6 +44,7 @@ import { formatCurrency, formatDate } from '../utils/formatters.js';
 import { useFavorites } from '../context/FavoritesContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import AuthPromptModal from '../components/AuthPromptModal.jsx';
+import MoveInCalculator from '../components/MoveInCalculator.jsx';
 import { fallbackProperties, toGuestFallbackProperty } from '../utils/fallbackProperties.js';
 
 // Default curated gallery photos if listing has only 1 or 2 images
@@ -211,10 +214,42 @@ export const PropertyDetail = () => {
     };
   }, [isUnlocked, property]);
 
-  const handleShare = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleShare = async () => {
+    const shareUrl = window.location.href;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = shareUrl;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    } catch {
+      // Clipboard blocked silently
+    }
+  };
+
+  const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+  const handleNativeShare = async () => {
+    if (!canNativeShare || !property) return;
+    try {
+      await navigator.share({
+        title: property.title,
+        text: `${property.title} — ${formatCurrency(property.rent)}/month on RentoGo`,
+        url: window.location.href
+      });
+    } catch {
+      // User dismissed share sheet
+    }
   };
 
   const handleInquirySubmit = async (e) => {
@@ -327,6 +362,23 @@ export const PropertyDetail = () => {
 
   const sourceLabel =
     property.source === 'agent_submitted' ? 'Agent Listed' : 'Owner Listed';
+
+  const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
+  const shareSummary = [
+    `Check out this rental on RentoGo:`,
+    property.title,
+    [
+      `${formatCurrency(property.rent)}/month`,
+      property.bedrooms ? `${property.bedrooms} BHK` : null,
+      generalLocation || null
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    currentUrl
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(shareSummary)}`;
 
   return (
     <div className="property-detail-page-root">
@@ -460,6 +512,38 @@ export const PropertyDetail = () => {
                   <HomeIcon size={16} className="spec-box-icon" />
                   <span>{propertyTypeLabel}</span>
                 </div>
+              </div>
+
+              {/* Share Listing Controls (Public info only) */}
+              <div className="detail-share-bar" role="group" aria-label="Share this listing">
+                <span className="detail-share-label">Share:</span>
+                <a
+                  href={whatsappShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-sm detail-share-btn detail-share-whatsapp"
+                >
+                  <MessageCircle size={15} aria-hidden="true" />
+                  <span>WhatsApp</span>
+                </a>
+                <button
+                  type="button"
+                  className={`btn btn-outline btn-sm detail-share-btn ${copied ? 'is-copied' : ''}`}
+                  onClick={handleShare}
+                >
+                  {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+                  <span>{copied ? 'Link copied!' : 'Copy Link'}</span>
+                </button>
+                {canNativeShare && (
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm detail-share-btn"
+                    onClick={handleNativeShare}
+                  >
+                    <Share2 size={15} aria-hidden="true" />
+                    <span>More</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -618,6 +702,11 @@ export const PropertyDetail = () => {
                 </div>
               </>
             )}
+
+            <hr className="detail-section-rule" />
+
+            {/* Move-In Cost & Roommate Split Calculator */}
+            <MoveInCalculator property={property} isUnlocked={isUnlocked} />
           </div>
 
           {/* RIGHT COLUMN: Sticky Contact Card (Locked for Guest, Unlocked for Member) */}
