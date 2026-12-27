@@ -143,7 +143,23 @@ export const PropertyMap = ({
     // Fit bounds if we have valid markers and it's not a manual user search
     if (validProperties.length > 0 && bounds.isValid() && !userMovedMapRef.current) {
       isProgrammaticMoveRef.current = true;
-      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+      const isDesktopOverlay = typeof window !== 'undefined' && window.innerWidth >= 901;
+      const mapRect = isDesktopOverlay ? mapContainerRef.current?.getBoundingClientRect() : null;
+      const filterBarRect =
+        isDesktopOverlay && typeof document !== 'undefined'
+          ? document.querySelector('.filter-bar-liquid')?.getBoundingClientRect()
+          : null;
+      const rawTopPadding = filterBarRect && mapRect
+        ? Math.ceil(filterBarRect.bottom - mapRect.top + 28)
+        : 254;
+      const maxTopPadding = Math.floor((map.getSize().y || 600) * 0.48);
+      const topPadding = isDesktopOverlay
+        ? Math.min(Math.max(200, rawTopPadding), maxTopPadding)
+        : 150;
+      const fitOptions = isDesktopOverlay
+        ? { paddingTopLeft: [440, topPadding], paddingBottomRight: [48, 36], maxZoom: 14 }
+        : { paddingTopLeft: [24, topPadding], paddingBottomRight: [24, 80], maxZoom: 14 };
+      map.fitBounds(bounds, fitOptions);
       setTimeout(() => {
         isProgrammaticMoveRef.current = false;
       }, 500);

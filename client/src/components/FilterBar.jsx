@@ -8,7 +8,7 @@ export const FilterBar = ({ filters, onChange, onClearAll, totalCount, onToggleM
   const debouncedSearch = useDebounce(searchInput, 450);
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const hasTypedRef = useRef(false);
   const searchColRef = useRef(null);
 
@@ -166,6 +166,8 @@ export const FilterBar = ({ filters, onChange, onClearAll, totalCount, onToggleM
         </div>
 
         <select
+          id="filter-property-type"
+          name="propertyType"
           value={filters.type || ''}
           onChange={(e) => onChange({ type: e.target.value, page: 1 })}
           className={`filter-chip-select ${filters.type ? 'active' : ''}`}
@@ -179,6 +181,8 @@ export const FilterBar = ({ filters, onChange, onClearAll, totalCount, onToggleM
         </select>
 
         <select
+          id="filter-price-range"
+          name="priceRange"
           value={currentPriceRangeValue()}
           onChange={(e) => handlePriceSelect(e.target.value)}
           className={`filter-chip-select ${currentPriceRangeValue() ? 'active' : ''}`}
@@ -192,6 +196,8 @@ export const FilterBar = ({ filters, onChange, onClearAll, totalCount, onToggleM
         </select>
 
         <select
+          id="filter-bedrooms"
+          name="bedrooms"
           value={filters.bedrooms || ''}
           onChange={(e) => onChange({ bedrooms: e.target.value, page: 1 })}
           className={`filter-chip-select ${filters.bedrooms ? 'active' : ''}`}
@@ -205,6 +211,8 @@ export const FilterBar = ({ filters, onChange, onClearAll, totalCount, onToggleM
         </select>
 
         <select
+          id="filter-sort"
+          name="sort"
           value={filters.sort || 'newest'}
           onChange={(e) => onChange({ sort: e.target.value, page: 1 })}
           className="filter-chip-select"

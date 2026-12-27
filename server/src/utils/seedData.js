@@ -273,7 +273,7 @@ export const seedDatabase = async () => {
         furnishing: 'unfurnished',
         amenities: ['lift', 'water supply 24x7', 'power backup', 'near metro/bus', 'security/CCTV'],
         images: [
-          { url: 'https://images.unsplash.com/photo-1502005229762-ee1b2b81e4c7?auto=format&fit=crop&w=1000&q=80', alt: 'Apartment' }
+          { url: 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=1000&q=80', alt: 'Apartment' }
         ],
         availableFrom: new Date('2026-10-18'),
         source: 'owner_submitted',

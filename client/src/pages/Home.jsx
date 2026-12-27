@@ -41,7 +41,7 @@ const popularLocations = [
     name: 'Nashik',
     subtitle: 'Green Suburbs & Residential Estates',
     query: 'Nashik',
-    imageUrl: 'https://images.unsplash.com/photo-1494522855154-9297ac14b55f?auto=format&fit=crop&w=800&q=80'
+    imageUrl: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80'
   }
 ];
 

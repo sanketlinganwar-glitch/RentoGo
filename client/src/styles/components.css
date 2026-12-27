@@ -462,6 +462,10 @@
 }
 
 .segment-rent {
+  flex: 1.5;
+}
+
+.segment-bedrooms {
   flex: 1.1;
 }
 
@@ -484,6 +488,10 @@
   font-weight: 500 !important;
   color: var(--ink) !important;
   width: 100%;
+}
+
+.segment-select {
+  padding-right: 20px !important;
 }
 
 .segment-select option {
